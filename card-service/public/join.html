@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="theme-color" content="#0d99e4">
+<title>创建我的名片</title>
+<style>
+  :root{ --brand:#0d99e4; --brand-d:#0a7fc0; --ink:#12263a; --sub:#5d7b95; --line:#e4eef7; --bg:#eef5fa; --ok:#12b76a; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--ink);min-height:100vh;padding:20px 14px 40px;-webkit-text-size-adjust:100%}
+  .wrap{max-width:520px;margin:0 auto}
+  .card{background:#fff;border-radius:16px;padding:22px 18px;box-shadow:0 6px 24px rgba(30,80,140,.08)}
+  h1{font-size:19px;font-weight:600;margin-bottom:6px}
+  .tip{font-size:13px;color:var(--sub);line-height:1.6;margin-bottom:16px}
+  label{display:block;font-size:12.5px;color:var(--sub);margin:12px 0 6px}
+  input[type=text],input[type=tel],input[type=email]{width:100%;padding:11px 12px;border:1px solid var(--line);
+      border-radius:10px;font-size:15px;color:var(--ink);background:#fbfdff;outline:none}
+  input:focus{border-color:var(--brand)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13.5px;color:var(--ink)}
+  .chk input{width:auto}
+  .btn{width:100%;margin-top:20px;padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;
+       font-size:15.5px;font-weight:600;cursor:pointer}
+  .btn:active{background:var(--brand-d)}
+  .btn[disabled]{opacity:.6}
+  .avatar-row{display:flex;align-items:center;gap:14px;margin-top:6px}
+  .avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:#dbeafe;border:3px solid #fff;
+          box-shadow:0 4px 12px rgba(30,80,140,.15)}
+  .avatar-fb{width:76px;height:76px;border-radius:50%;background:var(--brand);color:#fff;display:flex;
+             align-items:center;justify-content:center;font-size:28px;font-weight:600;border:3px solid #fff}
+  .upload{font-size:13px;color:var(--brand);cursor:pointer}
+  .err{background:#fef2f2;color:#b91c1c;padding:10px 12px;border-radius:10px;font-size:13.5px;margin-bottom:12px}
+  .ok{background:#ecfdf5;color:#065f46;padding:12px;border-radius:10px;font-size:14px;margin-bottom:12px;line-height:1.6}
+  .linkbox{background:#f4f9ff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;
+           color:#24405c;word-break:break-all;margin-top:8px}
+  .linkbox b{display:block;font-size:11.5px;color:var(--sub);font-weight:500;margin-bottom:3px}
+  .copy{margin-top:8px;padding:9px;width:100%;border:1px solid var(--brand);background:#fff;color:var(--brand);
+        border-radius:10px;font-size:13.5px;cursor:pointer}
+  .hide{display:none}
+  .preview{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;background:#f7fbff;border-radius:12px;font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1 id="title">创建我的名片</h1>
+    <div class="tip" id="subtitle">填写下面几项，就能生成一张属于你的电子名片（可发给客户、可打印二维码）。</div>
+    <div id="msg"></div>
+
+    <div id="formArea">
+      <label>头像（可选）</label>
+      <div class="avatar-row">
+        <div id="avatarBox"><div class="avatar-fb" id="avatarFb">?</div></div>
+        <div>
+          <div class="upload" id="pickAvatar">上传照片</div>
+          <div style="font-size:11.5px;color:#9db4c7;margin-top:4px">建议正方形，清晰即可</div>
+        </div>
+        <input type="file" id="fileAvatar" accept="image/png,image/jpeg" class="hide">
+      </div>
+
+      <div class="row2">
+        <div><label>姓名 *</label><input type="text" id="f_name" placeholder="张三"></div>
+        <div><label>职位</label><input type="text" id="f_title" placeholder="销售经理"></div>
+      </div>
+      <div class="row2">
+        <div><label>手机/电话 *</label><input type="tel" id="f_phone" placeholder="13800000000"></div>
+        <div><label>邮箱</label><input type="email" id="f_email" placeholder="name@bluewms.com"></div>
+      </div>
+      <label>公司</label><input type="text" id="f_company" placeholder="BlueWMS">
+      <label>企业微信「联系我」链接（可选）</label>
+      <input type="text" id="f_wecom" placeholder="https://work.weixin.qq.com/kfid/… 或留空">
+      <label>一句话介绍（可选）</label><input type="text" id="f_bio" placeholder="仓储智能化方案">
+
+      <div class="chk"><input type="checkbox" id="f_wechat" checked><span>电话即微信</span></div>
+
+      <button class="btn" id="submitBtn">生成我的名片</button>
+    </div>
+
+    <div id="doneArea" class="hide">
+      <div class="ok" id="doneMsg">名片已生成！</div>
+      <div class="preview" id="previewBox"></div>
+      <div class="linkbox"><b>你的名片链接（发给客户/做二维码）</b><span id="cardUrl"></span></div>
+      <button class="copy" id="copyCard">复制名片链接</button>
+      <div class="linkbox"><b>你的专属编辑链接（收藏好，以后改资料用）</b><span id="editUrl"></span></div>
+      <button class="copy" id="copyEdit">复制编辑链接</button>
+      <button class="btn" id="openCard">打开我的名片看看</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search);
+  var code = qs.get("code") || "";
+  var key = qs.get("k") || "";
+  var SVC = location.pathname.replace(/\/(join|edit)\/?$/, "");
+  var avatarDataUrl = "";
+  var current = null;
+
+  function $(id) { return document.getElementById(id); }
+  function msg(html, isErr) { $("msg").innerHTML = html ? '<div class="' + (isErr ? "err" : "ok") + '">' + html + "</div>" : ""; }
+  function esc(s) { return String(s || "").replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  function copy(text, btn) {
+    var done = function () { var t = btn.textContent; btn.textContent = "已复制 ✓"; setTimeout(function () { btn.textContent = t; }, 1500); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); }); }
+    else fallback();
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      ta.remove();
+    }
+  }
+
+  // 头像预览
+  $("pickAvatar").onclick = function () { $("fileAvatar").click(); };
+  $("fileAvatar").onchange = function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (f.size > 4 * 1024 * 1024) return msg("图片太大，请选 4MB 以内的", true);
+    var r = new FileReader();
+    r.onload = function () {
+      avatarDataUrl = String(r.result);
+      $("avatarBox").innerHTML = '<img class="avatar" src="' + avatarDataUrl + '">';
+    };
+    r.readAsDataURL(f);
+  };
+
+  function fill(c) {
+    $("f_name").value = c.name || "";
+    $("f_title").value = c.title || "";
+    $("f_phone").value = c.phone || "";
+    $("f_email").value = c.email || "";
+    $("f_company").value = c.company || "BlueWMS";
+    $("f_wecom").value = c.wecom || "";
+    $("f_bio").value = c.bio || "";
+    $("f_wechat").checked = c.wechatSameAsPhone !== false;
+    if (c.avatar) {
+      var src = c.avatar.charAt(0) !== "/" && !/^https?:/i.test(c.avatar) ? SVC + "/" + c.avatar : c.avatar;
+      $("avatarBox").innerHTML = '<img class="avatar" src="' + esc(src) + '">';
+    } else if (c.name) {
+      $("avatarFb").textContent = c.name.trim().charAt(0);
+    }
+  }
+
+  function collect() {
+    var body = {
+      name: $("f_name").value.trim(),
+      title: $("f_title").value.trim(),
+      phone: $("f_phone").value.trim(),
+      email: $("f_email").value.trim(),
+      company: $("f_company").value.trim(),
+      wecom: $("f_wecom").value.trim(),
+      bio: $("f_bio").value.trim(),
+      wechatSameAsPhone: $("f_wechat").checked
+    };
+    if (avatarDataUrl) body.dataUrl = avatarDataUrl;
+    if (code) body.code = code;
+    return body;
+  }
+
+  function showDone(r) {
+    $("formArea").classList.add("hide");
+    $("doneArea").classList.remove("hide");
+    $("title").textContent = key ? "名片已更新" : "名片已生成";
+    $("doneMsg").textContent = key ? "资料已更新，客户打开链接看到的就是最新内容。" : "名片已生成！下面两个链接请分别保存。";
+    $("cardUrl").textContent = r.url;
+    $("editUrl").textContent = r.editUrl;
+    $("copyCard").onclick = function () { copy(r.url, this); };
+    $("copyEdit").onclick = function () { copy(r.editUrl, this); };
+    $("openCard").onclick = function () { location.href = r.url; };
+    var c = r.card || {};
+    $("previewBox").innerHTML = (c.avatar ? "" : "") + "<div><b>" + esc(c.name) + "</b>　" + esc(c.title || "") +
+      (c.company ? " · " + esc(c.company) : "") + "<br>📞 " + esc(c.phone) + (c.email ? "　✉️ " + esc(c.email) : "") + "</div>";
+  }
+
+  $("submitBtn").onclick = async function () {
+    var body = collect();
+    if (!body.name) return msg("请填写姓名", true);
+    if (!body.phone) return msg("请填写手机/电话", true);
+    if (!key && !code) return msg("缺少邀请码，请用管理员给你的链接打开", true);
+    this.disabled = true; this.textContent = "处理中…";
+    try {
+      var url = key ? (SVC + "/api/join/card?k=" + encodeURIComponent(key)) : (SVC + "/api/join");
+      var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(x => x.json());
+      if (r.error) { msg(r.error, true); this.disabled = false; this.textContent = "生成我的名片"; return; }
+      showDone(r);
+    } catch (e) {
+      msg("网络错误，请重试", true); this.disabled = false; this.textContent = "生成我的名片";
+    }
+  };
+
+  // 编辑模式：先拉自己的卡
+  if (key) {
+    $("title").textContent = "编辑我的名片";
+    $("subtitle").textContent = "改完点保存，客户打开链接看到的就是最新内容。";
+    $("submitBtn").textContent = "保存修改";
+    fetch(SVC + "/api/join/card?k=" + encodeURIComponent(key))
+      .then(r => r.json())
+      .then(r => {
+        if (r.error) return msg("链接无效或已失效，请联系管理员重新获取。", true);
+        current = r; fill(r.card);
+      })
+      .catch(() => msg("加载失败，请刷新重试", true));
+  } else if (!code) {
+    msg("缺少邀请码，请用管理员发给你的链接打开。", true);
+    $("submitBtn").disabled = true;
+  }
+})();
+</script>
+</body>
+</html>

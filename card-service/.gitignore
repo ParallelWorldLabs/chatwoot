@@ -1,0 +1,17 @@
+# secrets —— 真实凭据不进仓库
+.env
+.env.*
+!.env.example
+*.plist
+
+# 运行时数据（真实名片、头像照片）
+data/cards.json
+public/avatars/*
+!public/avatars/.gitkeep
+
+# 依赖与日志
+node_modules/
+*.log
+*.bak
+*.bak-*
+.DS_Store

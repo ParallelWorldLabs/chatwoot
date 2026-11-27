@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="theme-color" content="#0d99e4">
+<!--CARD_META-->
+<style>
+  :root{
+    --brand:#0d99e4; --brand-d:#0a7fc0; --ink:#12263a; --sub:#5d7b95;
+    --line:#e4eef7; --bg:#eef5fa; --ok:#12b76a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    padding:0 0 calc(92px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:480px;margin:0 auto;padding:0 14px}
+
+  /* ── 名片主体 ── */
+  .card{background:#fff;border-radius:26px;overflow:hidden;box-shadow:0 14px 44px rgba(24,74,122,.10);margin-top:14px}
+  .head{
+    background:linear-gradient(165deg,#dcefff 0%,#f2f9ff 55%,#ffffff 100%);
+    padding:34px 22px 24px;text-align:center;position:relative;
+  }
+  .head::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 84% 12%,rgba(13,153,228,.14),transparent 46%)}
+  .avatar,.avatar-fb{
+    width:104px;height:104px;border-radius:50%;object-fit:cover;
+    border:4px solid #fff;box-shadow:0 8px 22px rgba(24,74,122,.18);background:#dbeafe;
+    position:relative;z-index:1;
+  }
+  .avatar-fb{display:flex;align-items:center;justify-content:center;margin:0 auto;
+    color:#fff;font-size:40px;font-weight:600;background:linear-gradient(135deg,#0d99e4,#3d7ff0)}
+  .name{margin-top:16px;font-size:26px;font-weight:700;letter-spacing:.4px;position:relative;z-index:1}
+  .title{margin-top:7px;font-size:14.5px;color:var(--sub);letter-spacing:.3px;position:relative;z-index:1}
+  .bio{margin-top:10px;font-size:13px;color:var(--sub);line-height:1.6;position:relative;z-index:1}
+
+  /* ── 主按钮区 ── */
+  .actions{padding:20px 20px 6px}
+  .btn-chat{
+    width:100%;border:0;border-radius:18px;padding:17px 20px;cursor:pointer;
+    background:linear-gradient(135deg,#0d99e4,#0a7fc0);color:#fff;
+    font-family:inherit;font-size:17px;font-weight:600;letter-spacing:.4px;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    box-shadow:0 10px 26px rgba(13,153,228,.32);
+    transition:transform .12s ease,box-shadow .12s ease;
+  }
+  .btn-chat:active{transform:scale(.978);box-shadow:0 5px 14px rgba(13,153,228,.28)}
+  .btn-chat .dot{width:8px;height:8px;border-radius:50%;background:#8ef2b8;box-shadow:0 0 0 4px rgba(142,242,184,.22);flex:0 0 auto}
+  .hint{margin-top:11px;text-align:center;font-size:12.5px;color:#8aa6bd}
+
+  /* ── 快捷动作宫格 ── */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:10px;padding:20px 20px 4px}
+  .act{
+    display:flex;flex-direction:column;align-items:center;gap:7px;
+    text-decoration:none;color:var(--ink);border:0;background:transparent;
+    font-family:inherit;cursor:pointer;padding:6px 2px;border-radius:14px;
+  }
+  .act:active{background:#f4f9fe}
+  .act i{
+    width:52px;height:52px;border-radius:17px;display:flex;align-items:center;
+    justify-content:center;font-style:normal;font-size:22px;background:#eef6fd;
+  }
+  .act span{font-size:12px;color:var(--sub);white-space:nowrap}
+  .act.tel i{background:#e7f9ef} .act.wx i{background:#e9f8e9}
+  .act.mail i{background:#eef0fd} .act.wecom i{background:#e6f2ff}
+
+  /* ── 信息行 ── */
+  .info{margin:20px 20px 6px;border-top:1px solid var(--line)}
+  .info a{
+    display:flex;align-items:center;gap:14px;padding:15px 2px;
+    border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);
+  }
+  .info a:active{opacity:.6}
+  .info .ico{width:36px;height:36px;border-radius:11px;background:#f2f8fd;
+    display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto}
+  .info .txt{flex:1;min-width:0}
+  .info .lb{font-size:11.5px;color:#93aec4;margin-bottom:2px}
+  .info .vl{font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .info .arw{color:#c3d6e6;font-size:16px;flex:0 0 auto}
+
+  .qr-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0 4px}
+  .qr{width:132px;height:132px;border-radius:12px;background:#fff;padding:6px;box-shadow:0 4px 14px rgba(30,80,140,.12)}
+  .qr-tip{font-size:12px;color:var(--sub)}
+  .foot{text-align:center;font-size:11.5px;color:#a7bccd;padding:22px 0 10px}
+  .foot b{color:#7d99b0;font-weight:600}
+
+  /* ── 底部悬浮条 ── */
+  #dock{
+    position:fixed;left:0;right:0;bottom:0;z-index:60;
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);
+    border-top:1px solid var(--line);
+    display:flex;gap:10px;align-items:center;
+    transform:translateY(110%);transition:transform .26s cubic-bezier(.22,.8,.3,1);
+  }
+  #dock.on{transform:translateY(0)}
+  .dock-info{flex:1;min-width:0}
+  .dock-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dock-sub{font-size:11.5px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dock-btn{
+    border:0;border-radius:14px;padding:13px 20px;font-family:inherit;cursor:pointer;
+    background:linear-gradient(135deg,#0d99e4,#0a7fc0);color:#fff;
+    font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:7px;flex:0 0 auto;
+    box-shadow:0 6px 18px rgba(13,153,228,.3);
+  }
+  .dock-btn:active{transform:scale(.97)}
+
+  /* ── 状态 / toast ── */
+  .loading{text-align:center;padding:80px 20px;color:#6b8aa6;font-size:14px}
+  .loading .spin{width:26px;height:26px;margin:0 auto 14px;border:3px solid #dbeafe;
+    border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #toast{
+    position:fixed;left:50%;bottom:110px;transform:translate(-50%,14px);
+    background:rgba(18,38,58,.92);color:#fff;font-size:13px;
+    padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;
+    transition:opacity .22s,transform .22s;z-index:99;max-width:82vw;text-align:center;
+  }
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (min-width:520px){
+    body{padding-top:28px}
+    .card{border-radius:30px}
+    #dock{left:50%;transform:translate(-50%,110%);max-width:480px;border-radius:18px 18px 0 0;border:1px solid var(--line);border-bottom:0}
+    #dock.on{transform:translate(-50%,0)}
+  }
+</style>
+</head>
+<body>
+<div id="root"><div class="loading"><div class="spin"></div>加载名片…</div></div>
+
+<div id="dock">
+  <div class="dock-info">
+    <div class="dock-name" id="dkName"></div>
+    <div class="dock-sub" id="dkSub"></div>
+  </div>
+  <button class="dock-btn" id="dkBtn"><span>💬</span>立即对话</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+  var telHref = function (p) { return "tel:" + String(p || "").replace(/[^\d+]/g, ""); };
+  var wecomHref = function (w) {
+    var s = String(w || "").trim();
+    if (/^(https?:\/\/|wework:\/\/)/i.test(s)) return s;
+    return "https://work.weixin.qq.com/kfid/" + s.replace(/^kfid[\/=]/, "");
+  };
+
+  var CARD = null, CH = "", cwReady = false, pendingOpen = false, toastTimer = null;
+
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("on"); }, 1900);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(fallback);
+    }
+    return Promise.resolve(fallback());
+    function fallback() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+  }
+
+  /* ── Chatwoot 会话层 ── */
+  function loadChatwoot(cfg) {
+    if (!cfg || !cfg.websiteToken || !cfg.baseUrl) return;
+    window.chatwootSettings = {
+      locale: "zh_CN",
+      position: "right",
+      type: "standard",
+      launcherTitle: "在线咨询",
+      showPopoutButton: false,
+      // 名片页自己有「立即对话」按钮；不隐藏的话 Chatwoot 的蓝色气泡会和底部 dock 重合
+      hideMessageBubble: true
+    };
+    var s = document.createElement("script");
+    s.src = cfg.baseUrl.replace(/\/+$/, "") + "/packs/js/sdk.js";
+    s.defer = true; s.async = true;
+    s.onload = function () {
+      try {
+        window.chatwootSDK.run({ websiteToken: cfg.websiteToken, baseUrl: cfg.baseUrl });
+      } catch (e) { return; }
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
+        if (window.$chatwoot && typeof window.$chatwoot.toggle === "function") {
+          clearInterval(timer);
+          cwReady = true;
+          applyIdentity();
+          if (pendingOpen) { pendingOpen = false; openChat(); }
+        } else if (tries > 80) {
+          clearInterval(timer);
+        }
+      }, 120);
+    };
+    s.onerror = function () { /* 静默失败，电话/企微仍可用 */ };
+    document.body.appendChild(s);
+  }
+
+  // 把「这条会话是从哪张名片页进来的」写进会话自定义字段。
+  // 注意：setCustomAttributes 写的是联系人；会话字段要用 setConversationCustomAttributes。
+  //
+  // 这里不能"推一次就完事"：浏览器会记住同一个访客的会话，
+  // 客户从 A 名片页换到 B 名片页时，会话还是原来那个，
+  // 如果 B 页的 card_id 没推上去，AI 会继续按 A 的名片回答。
+  // 所以：就绪后反复推（覆盖旧值）＋ 打开浮窗时推 ＋ 每条消息都推。
+  var ctxTimer = null;
+  function pushCardContext() {
+    if (!window.$chatwoot || !CARD) return;
+    try {
+      window.$chatwoot.setConversationCustomAttributes({
+        card_id: CARD.id,
+        card_owner: CARD.name || "",
+      });
+    } catch (e) {}
+  }
+  // 浮窗就绪后 40 秒内每 1.5 秒推一次：会话建立、iframe 换页都能覆盖到
+  function startCardContextLoop() {
+    pushCardContext();
+    if (ctxTimer) clearInterval(ctxTimer);
+    var n = 0;
+    ctxTimer = setInterval(function () {
+      n++;
+      pushCardContext();
+      if (n >= 26) clearInterval(ctxTimer);
+    }, 1500);
+  }
+  window.addEventListener("chatwoot:on-start-conversation", pushCardContext);
+  window.addEventListener("chatwoot:on-message", pushCardContext);
+
+  function applyIdentity() {
+    if (!cwReady || !window.$chatwoot) return;
+    try { window.$chatwoot.setLocale && window.$chatwoot.setLocale("zh_CN"); } catch (e) {}
+    startCardContextLoop();
+  }
+
+  function openChat() {
+    if (!cwReady) {
+      pendingOpen = true;
+      toast("正在接入会话，请稍候…");
+      return;
+    }
+    try {
+      window.$chatwoot.toggle("open");
+      pushCardContext();
+    } catch (e) {
+      pendingOpen = true;
+    }
+  }
+
+  /* ── 渲染 ── */
+  function render(c, cw) {
+    CARD = c;
+
+    var initial = String(c.name || "?").trim().charAt(0);
+    var avatarSrc = c.avatar && c.avatar.charAt(0) !== "/" && !/^https?:/i.test(c.avatar)
+      ? SVC + "/" + c.avatar
+      : c.avatar;
+    var avatarHtml = c.avatar
+      ? '<img class="avatar" src="' + esc(avatarSrc) + '" alt="' + esc(c.name) + '">'
+      : '<div class="avatar-fb">' + esc(initial) + '</div>';
+    var tel = esc(c.phone);
+    var wxNote = c.wechatSameAsPhone ? "电话即微信" : "";
+    var web = c.website ? (String(c.website).match(/^https?:\/\//) ? c.website : "https://" + c.website) : "";
+    var vcfUrl = SVC + "/api/public/card/" + encodeURIComponent(c.id) + "/vcf";
+
+    var acts = [
+      '<a class="act tel" href="' + telHref(c.phone) + '"><i>📞</i><span>打电话</span></a>',
+      wxNote || c.wechatSameAsPhone
+        ? '<button class="act wx" id="btnWx"><i>💬</i><span>微信号</span></button>'
+        : "",
+      c.email
+        ? '<a class="act mail" href="mailto:' + esc(c.email) + '"><i>✉️</i><span>发邮件</span></a>'
+        : "", 
+      c.wecom
+        ? '<a class="act wecom" href="' + esc(wecomHref(c.wecom)) + '" target="_blank" rel="noopener"><i>🏢</i><span>企业微信</span></a>'
+        : (web ? '<a class="act wecom" href="' + esc(web) + '" target="_blank" rel="noopener"><i>🌐</i><span>官网</span></a>' : "")
+    ].filter(Boolean).join("");
+
+    var infoRows = [];
+    infoRows.push('<a href="' + telHref(c.phone) + '"><div class="ico">📱</div><div class="txt"><div class="lb">电话' + (wxNote ? " · " + wxNote : "") + '</div><div class="vl">' + tel + '</div></div><div class="arw">›</div></a>');
+    if (c.email) infoRows.push('<a href="mailto:' + esc(c.email) + '"><div class="ico">✉️</div><div class="txt"><div class="lb">邮箱</div><div class="vl">' + esc(c.email) + '</div></div><div class="arw">›</div></a>');
+    if (web) infoRows.push('<a href="' + esc(web) + '" target="_blank" rel="noopener"><div class="ico">🌐</div><div class="txt"><div class="lb">网站</div><div class="vl">' + esc(c.website) + '</div></div><div class="arw">›</div></a>');
+
+    var chatBlock = cw && cw.websiteToken ? (
+      '<div class="actions">' +
+        '<button class="btn-chat" id="btnChat"><span class="dot"></span>立即对话 · AI 助手在线</button>' +
+        '<div class="hint">由 AI 助手即时响应，需要人工时自动转接</div>' +
+      '</div>' +
+      '<div class="grid">' + acts + '</div>'
+    ) : (
+      '<div class="actions" style="padding-top:6px"></div>' +
+      '<div class="grid">' + acts + '</div>'
+    );
+
+    $("root").innerHTML =
+      '<div class="wrap">' +
+        '<div class="card">' +
+          '<div class="head">' + avatarHtml +
+            '<div class="name">' + esc(c.name) + '</div>' +
+            (c.title || c.company
+              ? '<div class="title">' + esc(c.title || "") + (c.title && c.company ? " · " : "") + esc(c.title ? c.company : (c.company || "")) + '</div>'
+              : "") +
+            (c.bio ? '<div class="bio">' + esc(c.bio) + '</div>' : "") +
+          '</div>' +
+          chatBlock +
+          '<div class="info">' + infoRows.join("") + '</div>' +
+          '<div class="qr-wrap">' +
+            '<img class="qr" src="' + SVC + '/qr/' + encodeURIComponent(c.id) + '.png" alt="扫码打开名片">' +
+            '<div class="qr-tip">微信扫一扫 / 长按识别</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="foot">Powered by <b>' + esc(c.company || "BlueWMS") + '</b></div>' +
+      '</div>';
+
+    // dock
+    $("dkName").textContent = c.name || "";
+    $("dkSub").textContent = [c.title, c.company].filter(Boolean).join(" · ") || "在线咨询";
+    if (cw && cw.websiteToken) $("dkBtn").style.display = "";
+    else $("dkBtn").style.display = "none";
+
+    var btnChat = $("btnChat");
+    if (btnChat) btnChat.addEventListener("click", openChat);
+    $("dkBtn").addEventListener("click", openChat);
+
+    var btnWx = $("btnWx");
+    if (btnWx) btnWx.addEventListener("click", function () {
+      copyText(c.phone || "").then(function (ok) {
+        toast(ok ? "微信号已复制：" + c.phone : "复制失败，请手动记下号码");
+      });
+    });
+
+    // 首屏后浮现底部条
+    setTimeout(function () { $("dock").classList.add("on"); }, 420);
+
+    loadChatwoot(cw);
+  }
+
+  function fail(msg) {
+    $("root").innerHTML = '<div class="loading">' + esc(msg) + '</div>';
+  }
+
+  // 服务挂载前缀（如 /card-service）。短链接 /c/<id> 会让相对路径多一层，
+  // 所以统一用它拼 API 和图片地址，避免 /c/api/... 这种错误。
+  var SVC = location.pathname.replace(/\/c\/[a-z0-9]+\/?$/, "").replace(/\/card\/?$/, "");
+
+  function init() {
+    var qs = new URLSearchParams(location.search);
+    // 支持两种地址：/card?id=xxx（旧）与 /c/xxx（短链接）
+    var pathId = (location.pathname.match(/\/c\/([a-z0-9]+)\/?$/) || [])[1] || "";
+    var id = qs.get("id") || pathId;
+    CH = qs.get("ch") || "";
+    if (!id) return fail("缺少名片 id");
+
+    fetch(SVC + "/api/public/card/" + encodeURIComponent(id), { credentials: "omit" })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r || r.error || !r.card) return fail("名片不存在或已删除");
+        document.title = r.card.name + (r.card.title ? " · " + r.card.title : "") +
+          (r.card.company ? " @ " + r.card.company : "");
+        render(r.card, r.chatwoot || {});
+      })
+      .catch(function () { fail("加载失败，请稍后重试"); });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
