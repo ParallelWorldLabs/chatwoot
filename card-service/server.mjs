@@ -51,6 +51,32 @@ if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify({ card
 function load() { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
 function save(db) { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); }
 
+// ── 品牌（渠道）──
+// 一个品牌对应一组收件箱；名片必须挂在品牌下，选卡时绝不跨品牌，
+// 否则卓风（inbox 8）的客户会收到 BlueWMS 的名片。
+function ensureBrands(db) {
+  if (!Array.isArray(db.brands)) db.brands = [];
+  return db.brands;
+}
+function brandForInbox(db, inboxId) {
+  const id = Number(inboxId);
+  if (!id) return null;
+  return ensureBrands(db).find((b) => (b.inboxes || []).map(Number).includes(id)) || null;
+}
+function brandById(db, brandId) {
+  return ensureBrands(db).find((b) => b.id === brandId) || null;
+}
+/** 设某品牌的默认名片（同时同步卡的 isDefault 便于列表显示） */
+function setBrandDefault(db, brandId, cardId) {
+  const b = brandById(db, brandId);
+  if (!b) return false;
+  b.defaultCardId = cardId || null;
+  db.cards.forEach((c) => {
+    if ((c.brand || "") === brandId) c.isDefault = c.id === cardId;
+  });
+  return true;
+}
+
 // ── 身份核实（服务端调 Chatwoot，不信前端）──
 const profileCache = new Map(); // token -> { exp, profile }
 async function resolveAgent(token) {
@@ -202,6 +228,7 @@ async function handle(req, res) {
     card.editKey = crypto.randomBytes(12).toString("hex");
     card.ownerId = 0; card.ownerType = "none"; card.ownerName = String(body.name || "").trim();
     card.createdVia = `invite:${code}`;
+    card.brand = inv.brandId || (ensureBrands(db)[0]?.id ?? "");
     card.isDefault = false;
     db.cards.push(card); save(db);
     return json(res, 200, {
@@ -259,7 +286,13 @@ async function handle(req, res) {
     const db = loadInvites();
     const code = String(body.code || "").trim() || crypto.randomBytes(4).toString("hex");
     if (db.invites.some(x => x.code === code)) return json(res, 400, { error: "邀请码已存在" });
-    const inv = { code, label: String(body.label || "").trim(), createdAt: new Date().toISOString(), enabled: true };
+    const inv = {
+      code,
+      label: String(body.label || "").trim(),
+      brandId: String(body.brandId || "").trim() || (ensureBrands(load())[0]?.id ?? ""),
+      createdAt: new Date().toISOString(),
+      enabled: true,
+    };
     db.invites.push(inv); saveInvites(db);
     return json(res, 200, { invite: inv, joinUrl: `${CFG.publicBase}/join?code=${encodeURIComponent(code)}` });
   }
@@ -286,7 +319,18 @@ async function handle(req, res) {
   }
 
   if (p === "/api/me" && req.method === "GET") {
-    return json(res, 200, { me, cards: myCards(me).map(c => ({ ...c, url: cardUrl(c) })) });
+    const db = load();
+    return json(res, 200, {
+      me,
+      cards: (me.isAdmin ? db.cards : db.cards.filter((c) => c.ownerId === me.id)).map((c) => ({
+        ...c,
+        url: cardUrl(c),
+      })),
+      brands: ensureBrands(db).map((b) => ({
+        ...b,
+        cardCount: db.cards.filter((c) => (c.brand || "") === b.id).length,
+      })),
+    });
   }
 
   // 名片列表：客服看自己的，管理员看全部
@@ -301,10 +345,13 @@ async function handle(req, res) {
     const body = JSON.parse(await readBody(req) || "{}");
     const card = normalize(body, me);
     if (!card) return json(res, 400, { error: "姓名和电话必填" });
-    const db = load(); card.id = newId();
+    const db = load();
+    card.id = newId();
     Object.assign(card, await resolveOwner(me, body));
-    card.isDefault = !!body.isDefault && me.isAdmin; // 只有管理员能设公司默认
-    if (card.isDefault) db.cards.forEach(c => c.isDefault = false);
+    // 品牌：显式传就用传的，否则落到第一个品牌
+    card.brand = String(body.brand || "").trim() || (ensureBrands(db)[0]?.id ?? "");
+    card.isDefault = false;
+    if (body.isDefault && me.isAdmin && card.brand) setBrandDefault(db, card.brand, card.id);
     db.cards.push(card); save(db);
     return json(res, 200, { card, url: cardUrl(card) });
   }
@@ -325,12 +372,63 @@ async function handle(req, res) {
       const keepOwner = { ownerId: c.ownerId, ownerName: c.ownerName, ownerType: c.ownerType || "user" };
       const asked = body.ownerId === undefined ? keepOwner : await resolveOwner(me, body);
       Object.assign(upd, asked);
-      upd.isDefault = !!body.isDefault && me.isAdmin;
-      if (upd.isDefault) db.cards.forEach(x => x.isDefault = false);
-      db.cards[i] = upd; save(db);
+      upd.brand = String(body.brand || c.brand || "").trim() || (ensureBrands(db)[0]?.id ?? "");
+      upd.isDefault = false;
+      db.cards[i] = upd;
+      if (body.isDefault && me.isAdmin && upd.brand) setBrandDefault(db, upd.brand, upd.id);
+      save(db);
       return json(res, 200, { card: upd, url: cardUrl(upd) });
     }
     if (req.method === "DELETE") { db.cards.splice(i, 1); save(db); return json(res, 200, { ok: true }); }
+  }
+
+  // ── 品牌（渠道）：一个品牌 = 一组收件箱 ──
+  if (p === "/api/brands" && req.method === "GET") {
+    if (!me.isAdmin) return json(res, 403, { error: "需要管理员" });
+    const db = load();
+    return json(res, 200, {
+      brands: ensureBrands(db).map((b) => ({
+        ...b,
+        cardCount: db.cards.filter((c) => (c.brand || "") === b.id).length,
+      })),
+    });
+  }
+  if (p === "/api/brands" && req.method === "POST") {
+    if (!me.isAdmin) return json(res, 403, { error: "需要管理员" });
+    const body = JSON.parse((await readBody(req)) || "{}");
+    const db = load();
+    const name = String(body.name || "").trim();
+    if (!name) return json(res, 400, { error: "品牌名不能为空" });
+    const id = String(body.id || "").trim() || "b" + crypto.randomBytes(3).toString("hex");
+    if (brandById(db, id)) return json(res, 400, { error: "品牌 id 已存在" });
+    const inboxes = (Array.isArray(body.inboxes) ? body.inboxes : []).map(Number).filter(Boolean);
+    const b = { id, name, inboxes, defaultCardId: null };
+    ensureBrands(db).push(b);
+    save(db);
+    return json(res, 200, { brand: b });
+  }
+  const bm = p.match(/^\/api\/brands\/([a-zA-Z0-9_-]+)$/);
+  if (bm) {
+    if (!me.isAdmin) return json(res, 403, { error: "需要管理员" });
+    const db = load();
+    const b = brandById(db, bm[1]);
+    if (!b) return json(res, 404, { error: "品牌不存在" });
+    if (req.method === "PATCH") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      if (body.name !== undefined) b.name = String(body.name || "").trim() || b.name;
+      if (Array.isArray(body.inboxes)) b.inboxes = body.inboxes.map(Number).filter(Boolean);
+      if (body.defaultCardId !== undefined) setBrandDefault(db, b.id, body.defaultCardId || null);
+      save(db);
+      return json(res, 200, { brand: b });
+    }
+    if (req.method === "DELETE") {
+      if (db.cards.some((c) => (c.brand || "") === b.id)) {
+        return json(res, 400, { error: "该品牌下还有名片，先移走或删除" });
+      }
+      db.brands = ensureBrands(db).filter((x) => x.id !== b.id);
+      save(db);
+      return json(res, 200, { ok: true });
+    }
   }
 
   json(res, 404, { error: "unknown route" });
@@ -383,28 +481,52 @@ function cardUrl(c) { return `${CFG.publicBase}/c/${c.id}`; }
 
 // 查会话负责人 → 名片；用桥 token 查会话，避免暴露 bot token 给前端
 async function cardForConversation(convId, db) {
+  let inboxId = null;
+  let assignee = null;
+  let wantedCardId = null;
   try {
     const token = CFG.bridgeTokens[0];
-    const r = await fetch(`${CFG.chatwootBase}/api/v1/accounts/${CFG.accountId}/conversations/${convId}`, { headers: { "api-access-token": token } });
+    const r = await fetch(`${CFG.chatwootBase}/api/v1/accounts/${CFG.accountId}/conversations/${convId}`, {
+      headers: { "api-access-token": token },
+    });
     if (r.ok) {
       const conv = await r.json();
-      // ① 从名片页进来的会话：名片页会把 card_id 写进会话自定义字段，
-      //    这时就发那张名片（一一对应），不再看负责人是谁。
-      const wantedId = conv.custom_attributes && conv.custom_attributes.card_id;
-      if (wantedId) {
-        const picked = db.cards.find(c => c.id === wantedId);
-        if (picked) return picked;
-      }
-      const a = conv.meta?.assignee;
-      if (a?.id) {
-        // Bot 带 bot_type/type=agent_bot；人类只有 role/email。两类 id 各自编号，必须按类型匹配。
-        const at = (a.type === "agent_bot" || a.bot_type) ? "agent_bot" : "user";
-        const own = db.cards.find(c => c.ownerId === a.id && (c.ownerType || "user") === at);
-        if (own) return own;
-      }
+      inboxId = conv.inbox_id;
+      wantedCardId = conv.custom_attributes && conv.custom_attributes.card_id;
+      assignee = conv.meta && conv.meta.assignee;
     }
   } catch {}
-  return db.cards.find(c => c.isDefault) || db.cards[0] || null;
+
+  const brand = brandForInbox(db, inboxId);
+  // 配了品牌就只在该品牌内挑，绝不退到别的品牌
+  const inBrand = (c) => (brand ? (c.brand || "") === brand.id : true);
+
+  // ① 从名片页进来的会话：名片页写了 card_id，就发那张（必须同品牌）
+  if (wantedCardId) {
+    const picked = db.cards.find((c) => c.id === wantedCardId);
+    if (picked && inBrand(picked)) return picked;
+  }
+
+  // ② 该品牌下，按会话负责人找（人 / Bot 各自编号，必须按类型匹配）
+  if (assignee && assignee.id) {
+    const at = assignee.type === "agent_bot" || assignee.bot_type ? "agent_bot" : "user";
+    const own = db.cards.find(
+      (c) => inBrand(c) && c.ownerId === assignee.id && (c.ownerType || "user") === at,
+    );
+    if (own) return own;
+  }
+
+  // ③ 该品牌的默认卡
+  if (brand) {
+    const byId = brand.defaultCardId ? db.cards.find((c) => c.id === brand.defaultCardId) : null;
+    if (byId && inBrand(byId)) return byId;
+    // 这个品牌还没有卡（例如卓风）→ 返回 null，让插件走兜底文案，
+    // 绝不能拿别的品牌的名片顶上
+    return null;
+  }
+
+  // ④ 没配置品牌的收件箱（测试箱等）→ 保持旧行为
+  return db.cards.find((c) => c.isDefault) || db.cards[0] || null;
 }
 
 // ── 静态文件服务 ──

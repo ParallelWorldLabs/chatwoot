@@ -56,6 +56,11 @@
   </h3>
 
   <div id="defaultHint" class="card" style="display:none;margin-bottom:12px"></div>
+  <div id="brandBar" style="display:none;margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <span class="sub" style="font-size:12.5px">品牌：</span>
+    <span id="brandTabs" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+    <button class="btn sm ghost" id="addBrandBtn" onclick="addBrand()" style="display:none">+ 品牌</button>
+  </div>
   <div id="inviteBox" class="card" style="display:none;margin-bottom:12px">
     <div style="font-size:13.5px;font-weight:600;margin-bottom:6px">员工自助建卡邀请链接</div>
     <div class="sub" style="margin-bottom:8px">把这个链接发到公司群，员工填完就能生成自己的名片，不用登录 Chatwoot。</div>
@@ -95,11 +100,15 @@
         <div></div>
       </div>
       <label>一句话介绍</label><textarea id="f_bio" placeholder="如：仓储智能化方案咨询"></textarea>
+      <div id="f_brand_wrap" class="hidden">
+        <label>品牌（这个名片属于哪个频道）</label>
+        <select id="f_brand"></select>
+      </div>
       <div id="f_owner_wrap" class="hidden">
         <label>归属（会话分配给谁，就发谁的名片）</label>
         <select id="f_owner"></select>
       </div>
-      <label id="f_default_wrap" class="hidden" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="f_default" style="width:auto"> 设为公司默认名片（AI 无负责人时发这张）</label>
+      <label id="f_default_wrap" class="hidden" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="f_default" style="width:auto"> 设为本品牌默认名片（该品牌下找不到负责人时发这张）</label>
       <div style="margin-top:12px;display:flex;gap:8px">
         <button class="btn" type="submit">保存</button>
         <button class="btn ghost" type="button" onclick="closeForm()">取消</button>
@@ -115,7 +124,7 @@
 // ── 身份：从 Chatwoot postMessage 拿不到 token（它不传），所以 token 由客服在设置里粘贴一次，存 localStorage ──
 // 首次使用：让客服粘贴自己的 Access Token（Profile Settings → Access Token）
 const TOKEN_KEY = "cw_card_token";
-let ME = null, CARDS = [];
+let ME = null, CARDS = [], BRANDS = [], CURRENT_BRAND = "all";
 
 // token 只读 localStorage；没有就显示输入面板（不能用 prompt()：iframe 里会被拦）
 function token() { return localStorage.getItem(TOKEN_KEY); }
@@ -160,25 +169,43 @@ window.addEventListener("message", e => {
 // ── 列表 ──
 async function loadCards() {
   const d = await api("/api/me");
-  ME = d.me; CARDS = d.cards;
+  ME = d.me; CARDS = d.cards; BRANDS = d.brands || [];
   showMain();
+  renderBrandTabs();
   document.getElementById("whoami").textContent = `· ${ME.name}${ME.isAdmin ? "（管理员）" : ""}`;
   const ib = document.getElementById("inviteBtn");
   if (ib) ib.style.display = ME.isAdmin ? "inline-block" : "none";
   if (ME.isAdmin) loadInvites();
-  const dflt = CARDS.find(c => c.isDefault);
   const hint = document.getElementById("defaultHint");
-  if (hint) {
+  if (hint && ME.isAdmin) {
+    const b = BRANDS.find(x => x.id === CURRENT_BRAND);
+    const dflt = b ? CARDS.find(c => c.id === b.defaultCardId) : null;
     hint.style.display = "block";
-    hint.innerHTML = dflt
-      ? `当前默认名片：<b>${esc(dflt.name)}</b> —— AI 找不到会话负责人时发这张。`
-      : `<b style="color:#b45309">还没有设置默认名片</b>：现在按创建顺序取第一张，建议点「设为默认」固定下来。`;
+    if (!BRANDS.length) {
+      hint.innerHTML = `<b style="color:#b45309">还没有品牌</b>：点右侧「+ 品牌」建一个，名片都要归到品牌下。`;
+    } else if (CURRENT_BRAND === "all") {
+      hint.innerHTML = BRANDS.map(x => {
+        const c = CARDS.find(k => k.id === x.defaultCardId);
+        return `${esc(x.name)}：${c ? `<b>${esc(c.name)}</b>` : '<b style="color:#b45309">未设默认</b>'}`;
+      }).join(" ｜ ");
+    } else if (dflt) {
+      hint.innerHTML = `${esc(b.name)} 的默认名片：<b>${esc(dflt.name)}</b> —— 该品牌下找不到会话负责人时发这张。`;
+    } else {
+      hint.innerHTML = `<b style="color:#b45309">${esc(b.name)} 还没有默认名片</b>：${b.cardCount === 0 ? "这个品牌下还没有名片，客户要名片时会走兜底文案（不会发别家的卡）。" : "建议点「设为默认」固定一张。"}`;
+    }
+  } else if (hint) {
+    hint.style.display = "none";
   }
   const el = document.getElementById("list");
-  if (!CARDS.length) { el.innerHTML = `<div class="card"><div class="sub">还没有名片，点右上角「新建名片」创建一张。</div></div>`; return; }
-  el.innerHTML = CARDS.map(c => `
+  const visible = CURRENT_BRAND === "all" ? CARDS : CARDS.filter(c => (c.brand || "") === CURRENT_BRAND);
+  if (!visible.length) {
+    el.innerHTML = `<div class="card"><div class="sub">${CARDS.length ? "这个品牌下还没有名片。" : "还没有名片，点右上角「新建名片」创建一张。"}</div></div>`;
+    return;
+  }
+  const bname = id => (BRANDS.find(b => b.id === id) || {}).name || "(未分配品牌)";
+  el.innerHTML = visible.map(c => `
     <div class="card">
-      <div class="name">${esc(c.name)} ${c.isDefault ? '<span class="tag">公司默认</span>' : ''}</div>
+      <div class="name">${esc(c.name)} <span class="tag" style="background:#e6f2ff">${esc(bname(c.brand))}</span> ${c.isDefault ? '<span class="tag">品牌默认</span>' : ''}</div>
       <div class="sub">${esc(c.title || "")} ${c.title && c.company ? "·" : ""} ${esc(c.company || "")}</div>
       <div class="sub">📞 ${esc(c.phone)} &nbsp; ✉️ ${esc(c.email || "—")}</div>
       ${ME.isAdmin ? `<div class="owner">归属：${esc(c.ownerName)}（${c.ownerType === "agent_bot" ? "机器人" : "客服"} id ${c.ownerId}）</div>` : ""}
@@ -192,6 +219,37 @@ async function loadCards() {
         <button class="btn sm danger" onclick="delCard('${c.id}')">删除</button>
       </div>
     </div>`).join("");
+}
+function renderBrandTabs() {
+  const bar = document.getElementById("brandBar");
+  const tabs = document.getElementById("brandTabs");
+  const addBtn = document.getElementById("addBrandBtn");
+  if (!bar) return;
+  if (!ME?.isAdmin) { bar.style.display = "none"; return; }
+  bar.style.display = "flex";
+  if (addBtn) addBtn.style.display = "inline-block";
+  const cnt = id => CARDS.filter(c => CURRENT_BRAND === "all" || true).filter(c => (c.brand || "") === id).length;
+  const items = [{ id: "all", name: "全部", n: CARDS.length }].concat(
+    BRANDS.map(b => ({ id: b.id, name: b.name, n: CARDS.filter(c => (c.brand || "") === b.id).length }))
+  );
+  tabs.innerHTML = items.map(it => {
+    const on = CURRENT_BRAND === it.id;
+    return `<button class="btn sm ${on ? "" : "ghost"}" onclick="setBrand('${it.id}')">${esc(it.name)} <span style="opacity:.7">${it.n}</span></button>`;
+  }).join("");
+}
+function setBrand(id) { CURRENT_BRAND = id; loadCards(); }
+async function addBrand() {
+  const name = prompt("品牌名（如 BlueWMS / 卓风）：");
+  if (!name) return;
+  const inboxes = prompt("对应哪些收件箱 id？用逗号分隔（如 7,10）：", "");
+  const r = await api("/api/brands", {
+    method: "POST",
+    body: JSON.stringify({ name, inboxes: (inboxes || "").split(",").map(x => Number(x.trim())).filter(Boolean) }),
+  });
+  if (r.error) return toast(r.error);
+  toast("品牌已创建");
+  CURRENT_BRAND = r.brand.id;
+  loadCards();
 }
 function esc(s) { return String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -241,6 +299,16 @@ function openForm(c) {
   f("f_telegram").value = c?.telegram || ""; f("f_wecom").value = c?.wecom || ""; f("f_wechat").checked = c ? c.wechatSameAsPhone !== false : true;
   f("f_bio").value = c?.bio || ""; f("f_avatar").value = c?.avatar || "";
   f("f_avatar_img").src = (c?.avatar || "").replace(/^\//, ""); f("f_avatar_img").style.visibility = c?.avatar ? "visible" : "hidden";
+  const bw = f("f_brand_wrap");
+  if (bw) {
+    bw.classList.toggle("hidden", !ME?.isAdmin);
+    const sel = f("f_brand");
+    if (ME?.isAdmin && sel) {
+      sel.innerHTML = BRANDS.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("");
+      const want = (c && c.brand) || (CURRENT_BRAND !== "all" ? CURRENT_BRAND : (BRANDS[0] || {}).id) || "";
+      if (want) sel.value = want;
+    }
+  }
   const dw = f("f_default_wrap"); dw.classList.toggle("hidden", !ME?.isAdmin); dw.style.display = ME?.isAdmin ? "flex" : "none";
   f("f_default").checked = !!c?.isDefault;
   const ow = f("f_owner_wrap");
@@ -281,6 +349,7 @@ async function submitForm(e) {
     wechatSameAsPhone: f("f_wechat").checked, bio: f("f_bio").value, avatar: f("f_avatar").value,
     isDefault: f("f_default").checked,
   };
+  if (ME && ME.isAdmin && f("f_brand")) body.brand = f("f_brand").value;
   if (ME && ME.isAdmin) {
     const v = (f("f_owner").value || "").split(":");
     if (v.length === 2) { body.ownerType = v[0]; body.ownerId = Number(v[1]); }
@@ -292,7 +361,12 @@ async function submitForm(e) {
 }
 // ── 邀请码：员工自助建卡 ──
 async function makeInvite() {
-  const r = await api("/api/invites", { method: "POST", body: JSON.stringify({ label: "全公司" }) });
+  const brandId = CURRENT_BRAND !== "all" ? CURRENT_BRAND : (BRANDS[0] || {}).id || "";
+  const b = BRANDS.find(x => x.id === brandId);
+  const r = await api("/api/invites", {
+    method: "POST",
+    body: JSON.stringify({ label: b ? b.name : "全公司", brandId }),
+  });
   if (r.error) return toast(r.error);
   toast("邀请码：" + r.invite.code);
   loadInvites();
@@ -306,6 +380,7 @@ async function loadInvites() {
   document.getElementById("inviteList").innerHTML = r.invites.map(v => `
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;${v.enabled ? "" : "opacity:.5"}">
       <code style="background:#f1f7fd;padding:4px 8px;border-radius:6px;font-size:12.5px">${esc(v.code)}</code>
+      <span class="tag" style="background:#e6f2ff">${esc((BRANDS.find(b => b.id === v.brandId) || {}).name || "未指定品牌")}</span>
       ${v.enabled ? "" : '<span class="tag" style="background:#fee2e2;color:#b91c1c">已停用</span>'}
       <span class="sub" style="flex:1;word-break:break-all;font-size:12px">${esc(v.joinUrl)}</span>
       <button class="btn sm" onclick="copyText('${v.joinUrl}')" ${v.enabled ? "" : "disabled"}>复制</button>
@@ -330,9 +405,14 @@ function downloadQr(id) {
   document.body.appendChild(a); a.click(); a.remove();
 }
 async function setDefault(id) {
-  const r = await api(`/api/cards/${id}`, { method: "PUT", body: JSON.stringify({ isDefault: true }) });
+  const c = CARDS.find(x => x.id === id);
+  const r = await api(`/api/cards/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ isDefault: true, brand: c ? c.brand : "" }),
+  });
   if (r.error) return toast(r.error);
-  toast("已设为公司默认名片");
+  const b = BRANDS.find(x => x.id === (c || {}).brand);
+  toast("已设为" + (b ? b.name : "该品牌") + "的默认名片");
   loadCards();
 }
 async function delCard(id) {
